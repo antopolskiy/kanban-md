@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -418,33 +419,89 @@ func TestEditStatusRespectsWIPLimit(t *testing.T) {
 	}
 }
 
-func TestEditStartedManualBackfill(t *testing.T) {
-	kanbanDir := initBoard(t)
-	mustCreateTask(t, kanbanDir, "Task A")
+func TestEditLifecycleTimestamps(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{name: "date only", input: "2026-01-15", want: "2026-01-15T00:00:00Z"},
+		{name: "numeric offset", input: "2026-01-15T08:30:00+05:30", want: "2026-01-15T03:00:00Z"},
+		{name: "fractional seconds", input: "2026-01-15T12:34:56.123456789Z", want: "2026-01-15T12:34:56.123456789Z"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			kanbanDir := initBoard(t)
+			mustCreateTask(t, kanbanDir, "Backfilled task")
 
-	var edited map[string]interface{}
-	r := runKanbanJSON(t, kanbanDir, &edited, "edit", "1", "--started", "2026-01-15")
-	if r.exitCode != 0 {
-		t.Fatalf("edit --started failed: %s", r.stderr)
-	}
-	started, ok := edited["started"].(string)
-	if !ok || !strings.HasPrefix(started, "2026-01-15") {
-		t.Errorf("started = %v, want prefix 2026-01-15", edited["started"])
+			r := runKanban(t, kanbanDir, "edit", "1", "--started", tt.input, "--completed", tt.input)
+			if r.exitCode != 0 {
+				t.Fatalf("edit with %q failed: %s", tt.input, r.stderr)
+			}
+
+			var saved struct {
+				Started   time.Time `json:"started"`
+				Completed time.Time `json:"completed"`
+			}
+			r = runKanbanJSON(t, kanbanDir, &saved, "show", "1")
+			if r.exitCode != 0 {
+				t.Fatalf("show failed: %s", r.stderr)
+			}
+			if got := saved.Started.UTC().Format(time.RFC3339Nano); got != tt.want {
+				t.Errorf("saved started = %s, want %s", got, tt.want)
+			}
+			if got := saved.Completed.UTC().Format(time.RFC3339Nano); got != tt.want {
+				t.Errorf("saved completed = %s, want %s", got, tt.want)
+			}
+		})
 	}
 }
 
-func TestEditCompletedManualBackfill(t *testing.T) {
+func TestEditLifecycleTimestampsAffectMetrics(t *testing.T) {
 	kanbanDir := initBoard(t)
-	mustCreateTask(t, kanbanDir, "Task A")
+	writeTaskFile(t, kanbanDir, 1, `---
+id: 1
+title: Same-day work
+status: done
+priority: medium
+created: 2026-01-15T09:00:00Z
+updated: 2026-01-15T09:00:00Z
+---
+`)
+	bumpNextID(t, kanbanDir, 2)
 
-	var edited map[string]interface{}
-	r := runKanbanJSON(t, kanbanDir, &edited, "edit", "1", "--completed", "2026-02-01")
+	const started = "2026-01-15T10:00:00Z"
+	const completed = "2026-01-15T15:30:00Z"
+	r := runKanban(t, kanbanDir, "edit", "1", "--completed", completed)
 	if r.exitCode != 0 {
 		t.Fatalf("edit --completed failed: %s", r.stderr)
 	}
-	completed, ok := edited["completed"].(string)
-	if !ok || !strings.HasPrefix(completed, "2026-02-01") {
-		t.Errorf("completed = %v, want prefix 2026-02-01", edited["completed"])
+	r = runKanban(t, kanbanDir, "edit", "1", "--started", started)
+	if r.exitCode != 0 {
+		t.Fatalf("edit --started failed: %s", r.stderr)
+	}
+
+	var saved struct {
+		Started   string `json:"started"`
+		Completed string `json:"completed"`
+	}
+	r = runKanbanJSON(t, kanbanDir, &saved, "show", "1")
+	if r.exitCode != 0 {
+		t.Fatalf("show failed: %s", r.stderr)
+	}
+	if saved.Started != started || saved.Completed != completed {
+		t.Errorf("saved started = %q and completed = %q, want %q and %q", saved.Started, saved.Completed, started, completed)
+	}
+
+	var metrics struct {
+		LeadTimeHours  float64 `json:"avg_lead_time_hours"`
+		CycleTimeHours float64 `json:"avg_cycle_time_hours"`
+	}
+	r = runKanbanJSON(t, kanbanDir, &metrics, "metrics")
+	if r.exitCode != 0 {
+		t.Fatalf("metrics failed: %s", r.stderr)
+	}
+	if metrics.LeadTimeHours != 6.5 || metrics.CycleTimeHours != 5.5 {
+		t.Errorf("lead time = %g h and cycle time = %g h, want 6.5 h and 5.5 h", metrics.LeadTimeHours, metrics.CycleTimeHours)
 	}
 }
 
@@ -478,15 +535,40 @@ func TestEditClearCompleted(t *testing.T) {
 	}
 }
 
-func TestEditStartedAndClearStartedConflict(t *testing.T) {
+func TestEditRejectsInvalidLifecycleTimestamps(t *testing.T) {
 	kanbanDir := initBoard(t)
 	mustCreateTask(t, kanbanDir, "Task A")
 
-	errResp := runKanbanJSONError(t, kanbanDir, "edit", "1", "--started", "2026-01-15", "--clear-started")
-	if errResp.Code != codeStatusConflict {
-		t.Errorf("code = %q, want STATUS_CONFLICT", errResp.Code)
+	const input = "2026-01-15T12:00:00"
+	for _, field := range []string{"started", "completed"} {
+		t.Run(field, func(t *testing.T) {
+			errResp := runKanbanJSONError(t, kanbanDir, "edit", "1", "--"+field, input)
+			if errResp.Code != codeInvalidDate {
+				t.Errorf("code = %q, want INVALID_DATE", errResp.Code)
+			}
+			if errResp.Details["field"] != field || errResp.Details["input"] != input {
+				t.Errorf("details = %v, want field %q and input %q", errResp.Details, field, input)
+			}
+			if !strings.Contains(errResp.Error, "YYYY-MM-DD or RFC 3339") {
+				t.Errorf("error = %q, want both accepted formats", errResp.Error)
+			}
+		})
 	}
-	if !strings.Contains(errResp.Error, "cannot use") {
-		t.Errorf("error = %q, want conflict error", errResp.Error)
+}
+
+func TestEditSetAndClearLifecycleTimestampConflict(t *testing.T) {
+	kanbanDir := initBoard(t)
+	mustCreateTask(t, kanbanDir, "Task A")
+
+	for _, field := range []string{"started", "completed"} {
+		t.Run(field, func(t *testing.T) {
+			errResp := runKanbanJSONError(t, kanbanDir, "edit", "1", "--"+field, "2026-01-15T12:00:00Z", "--clear-"+field)
+			if errResp.Code != codeStatusConflict {
+				t.Errorf("code = %q, want STATUS_CONFLICT", errResp.Code)
+			}
+			if !strings.Contains(errResp.Error, "cannot use") {
+				t.Errorf("error = %q, want conflict error", errResp.Error)
+			}
+		})
 	}
 }

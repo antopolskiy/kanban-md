@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"fmt"
 	"os"
 	"time"
 
@@ -38,9 +39,9 @@ func init() {
 	editCmd.Flags().String("body", "", "new body text (replaces entire body)")
 	editCmd.Flags().StringP("append-body", "a", "", "append text to task body")
 	editCmd.Flags().BoolP("timestamp", "t", false, "prefix a timestamp line when appending")
-	editCmd.Flags().String("started", "", "set started date (YYYY-MM-DD)")
+	editCmd.Flags().String("started", "", "set started timestamp (YYYY-MM-DD at midnight UTC or RFC 3339)")
 	editCmd.Flags().Bool("clear-started", false, "clear started timestamp")
-	editCmd.Flags().String("completed", "", "set completed date (YYYY-MM-DD)")
+	editCmd.Flags().String("completed", "", "set completed timestamp (YYYY-MM-DD at midnight UTC or RFC 3339)")
 	editCmd.Flags().Bool("clear-completed", false, "clear completed timestamp")
 	editCmd.Flags().Int("parent", 0, "set parent task ID")
 	editCmd.Flags().Bool("clear-parent", false, "clear parent")
@@ -270,11 +271,10 @@ func applyTimestampFlags(cmd *cobra.Command, t *task.Task) (bool, error) {
 
 	if startedSet {
 		v, _ := cmd.Flags().GetString("started")
-		d, err := date.Parse(v)
+		ts, err := parseLifecycleTimestamp("started", v)
 		if err != nil {
-			return false, task.ValidateDate("started", v, err)
+			return false, err
 		}
-		ts := d.Time
 		t.Started = &ts
 		changed = true
 	}
@@ -284,11 +284,10 @@ func applyTimestampFlags(cmd *cobra.Command, t *task.Task) (bool, error) {
 	}
 	if completedSet {
 		v, _ := cmd.Flags().GetString("completed")
-		d, err := date.Parse(v)
+		ts, err := parseLifecycleTimestamp("completed", v)
 		if err != nil {
-			return false, task.ValidateDate("completed", v, err)
+			return false, err
 		}
-		ts := d.Time
 		t.Completed = &ts
 		changed = true
 	}
@@ -298,6 +297,16 @@ func applyTimestampFlags(cmd *cobra.Command, t *task.Task) (bool, error) {
 	}
 
 	return changed, nil
+}
+
+func parseLifecycleTimestamp(field, input string) (time.Time, error) {
+	if ts, err := time.Parse(time.RFC3339, input); err == nil {
+		return ts, nil
+	}
+	if d, err := date.Parse(input); err == nil {
+		return d.Time, nil
+	}
+	return time.Time{}, task.ValidateDate(field, input, fmt.Errorf("expected YYYY-MM-DD or RFC 3339 timestamp, got %q", input))
 }
 
 func applyTagDueFlags(cmd *cobra.Command, t *task.Task) (bool, error) {
