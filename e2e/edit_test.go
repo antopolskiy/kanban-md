@@ -321,6 +321,16 @@ func TestEditClearDue(t *testing.T) {
 	}
 }
 
+func TestEditDueRejectsTimestamp(t *testing.T) {
+	kanbanDir := initBoard(t)
+	mustCreateTask(t, kanbanDir, "Dated task")
+
+	errResp := runKanbanJSONError(t, kanbanDir, "edit", "1", "--due", "2026-01-15T10:00:00Z")
+	if errResp.Code != codeInvalidDate || errResp.Details["field"] != "due" {
+		t.Errorf("error = %+v, want INVALID_DATE for due", errResp)
+	}
+}
+
 func TestEditAppendBody(t *testing.T) {
 	kanbanDir := initBoard(t)
 	mustCreateTask(t, kanbanDir, "Append target", "--body", "initial body")
@@ -433,14 +443,14 @@ func TestEditLifecycleTimestamps(t *testing.T) {
 			kanbanDir := initBoard(t)
 			mustCreateTask(t, kanbanDir, "Backfilled task")
 
-			r := runKanban(t, kanbanDir, "edit", "1", "--started", tt.input, "--completed", tt.input)
-			if r.exitCode != 0 {
-				t.Fatalf("edit with %q failed: %s", tt.input, r.stderr)
-			}
-
-			var saved struct {
+			type timestamps struct {
 				Started   time.Time `json:"started"`
 				Completed time.Time `json:"completed"`
+			}
+			var edited, saved timestamps
+			r := runKanbanJSON(t, kanbanDir, &edited, "edit", "1", "--started", tt.input, "--completed", tt.input)
+			if r.exitCode != 0 {
+				t.Fatalf("edit with %q failed: %s", tt.input, r.stderr)
 			}
 			r = runKanbanJSON(t, kanbanDir, &saved, "show", "1")
 			if r.exitCode != 0 {
@@ -451,6 +461,10 @@ func TestEditLifecycleTimestamps(t *testing.T) {
 			}
 			if got := saved.Completed.UTC().Format(time.RFC3339Nano); got != tt.want {
 				t.Errorf("saved completed = %s, want %s", got, tt.want)
+			}
+			if !edited.Started.Equal(saved.Started) || !edited.Completed.Equal(saved.Completed) {
+				t.Errorf("edit returned started %s and completed %s, want saved instants %s and %s",
+					edited.Started, edited.Completed, saved.Started, saved.Completed)
 			}
 		})
 	}

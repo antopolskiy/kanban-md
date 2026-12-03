@@ -122,11 +122,11 @@ func TestMetricsWithSince(t *testing.T) {
 	}
 }
 
-func TestMetricsWithBadSince(t *testing.T) {
+func TestMetricsSinceRejectsTimestamp(t *testing.T) {
 	kanbanDir := initBoard(t)
 
-	errResp := runKanbanJSONError(t, kanbanDir, "metrics", "--since", "not-a-date")
-	if errResp.Code != codeInvalidDate {
-		t.Errorf("error code = %q, want %q", errResp.Code, codeInvalidDate)
+	errResp := runKanbanJSONError(t, kanbanDir, "metrics", "--since", "2026-01-15T10:00:00Z")
+	if errResp.Code != codeInvalidDate || errResp.Details["field"] != "since" {
+		t.Errorf("error = %+v, want INVALID_DATE for since", errResp)
 	}
 }
