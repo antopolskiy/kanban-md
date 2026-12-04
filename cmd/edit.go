@@ -301,7 +301,15 @@ func applyTimestampFlags(cmd *cobra.Command, t *task.Task) (bool, error) {
 
 func parseLifecycleTimestamp(field, input string) (time.Time, error) {
 	if ts, err := time.Parse(time.RFC3339, input); err == nil {
-		return ts, nil
+		if input[len(input)-1] == 'Z' {
+			return ts, nil
+		}
+		// Go accepts offset hours of 24 and minutes of 60. Check the
+		// original digits because parsing can normalize the offset.
+		offset := input[len(input)-5:]
+		if offset[:2] <= "23" && offset[3:] <= "59" {
+			return ts, nil
+		}
 	}
 	if d, err := date.Parse(input); err == nil {
 		return d.Time, nil

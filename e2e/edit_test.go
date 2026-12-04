@@ -437,6 +437,7 @@ func TestEditLifecycleTimestamps(t *testing.T) {
 	}{
 		{name: "date only", input: "2026-01-15", want: "2026-01-15T00:00:00Z"},
 		{name: "numeric offset", input: "2026-01-15T08:30:00+05:30", want: "2026-01-15T03:00:00Z"},
+		{name: "largest offset", input: "2026-01-15T12:00:00-23:59", want: "2026-01-16T11:59:00Z"},
 		{name: "fractional seconds", input: "2026-01-15T12:34:56.123456789Z", want: "2026-01-15T12:34:56.123456789Z"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -565,6 +566,50 @@ func TestEditRejectsInvalidLifecycleTimestamps(t *testing.T) {
 			}
 			if !strings.Contains(errResp.Error, "YYYY-MM-DD or RFC 3339") {
 				t.Errorf("error = %q, want both accepted formats", errResp.Error)
+			}
+		})
+	}
+}
+
+func TestEditRejectsOutOfRangeLifecycleOffsets(t *testing.T) {
+	const started = "2026-01-15T10:00:00Z"
+	const completed = "2026-01-15T11:00:00Z"
+
+	for _, tt := range []struct {
+		name  string
+		field string
+		input string
+	}{
+		{name: "offset hour", field: "completed", input: "2026-01-15T12:00:00+24:00"},
+		{name: "offset minute", field: "started", input: "2026-01-15T12:00:00-00:60"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			kanbanDir := initBoard(t)
+			mustCreateTask(t, kanbanDir, "Backfilled task")
+
+			r := runKanban(t, kanbanDir, "edit", "1", "--started", started, "--completed", completed)
+			if r.exitCode != 0 {
+				t.Fatalf("setting original timestamps failed: %s", r.stderr)
+			}
+
+			errResp := runKanbanJSONError(t, kanbanDir, "edit", "1", "--"+tt.field, tt.input)
+			if errResp.Code != codeInvalidDate {
+				t.Errorf("code = %q, want INVALID_DATE", errResp.Code)
+			}
+			if errResp.Details["field"] != tt.field || errResp.Details["input"] != tt.input {
+				t.Errorf("details = %v, want field %q and input %q", errResp.Details, tt.field, tt.input)
+			}
+
+			var saved struct {
+				Started   string `json:"started"`
+				Completed string `json:"completed"`
+			}
+			r = runKanbanJSON(t, kanbanDir, &saved, "show", "1")
+			if r.exitCode != 0 {
+				t.Fatalf("show failed after rejected edit: %s%s", r.stdout, r.stderr)
+			}
+			if saved.Started != started || saved.Completed != completed {
+				t.Errorf("saved started = %q and completed = %q, want %q and %q", saved.Started, saved.Completed, started, completed)
 			}
 		})
 	}

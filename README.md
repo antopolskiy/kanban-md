@@ -418,6 +418,7 @@ kanban-md edit 1,2,3 --priority high  # batch edit
 | `--clear-property KEY` | Remove a property, distinct from setting it to null |
 
 For `--started` and `--completed`, a date such as `2026-01-15` means midnight UTC. To record an exact time, use an RFC 3339 timestamp with `Z` or a numeric time zone offset, such as `2026-01-15T15:30:00Z` or `2026-01-15T10:30:00.125-05:00`.
+Numeric offsets use `±HH:MM`, with hours from `00` to `23` and minutes from `00` to `59`.
 
 ### `move`
 
