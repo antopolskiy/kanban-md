@@ -30,7 +30,9 @@ Each task is a `.md` file in `kanban/tasks/`. The CLI is `kanban-md`
   the full body and all fields in a human-readable layout. Only add `--json` when you
   need to pipe the output to another tool or parse fields programmatically.
 - Always pass `--yes` when deleting (`kanban-md delete ID --yes`).
-- Dates use `YYYY-MM-DD` format.
+- Calendar dates use `YYYY-MM-DD`. The `edit --started` and `edit --completed`
+  flags also accept RFC 3339 timestamps. For these two flags, a date alone means
+  midnight UTC.
 - Statuses and priorities are board-specific. Check the board state above or run
   `kanban-md board` to discover valid values before using them.
 - Default statuses: backlog, todo, in-progress, review, done, archived.
@@ -127,8 +129,9 @@ Run once per agent session and remember the result.
 ```bash
 kanban-md edit ID[,ID,...] [--title T] [--status S] [--priority P] [--assignee A] \
   [--add-tag T] [--remove-tag T] [--due YYYY-MM-DD] [--clear-due] \
-  [--estimate E] [--body "TEXT"] [-a "TEXT"] [--started YYYY-MM-DD] [--clear-started] \
-  [--completed YYYY-MM-DD] [--clear-completed] [--parent ID] \
+  [--estimate E] [--body "TEXT"] [-a "TEXT"] \
+  [--started YYYY-MM-DD|RFC3339] [--clear-started] \
+  [--completed YYYY-MM-DD|RFC3339] [--clear-completed] [--parent ID] \
   [--clear-parent] [--add-dep ID] [--remove-dep ID] \
   [--block "REASON"] [--unblock] [--class C] \
   [--claim AGENT] [--release] [-t]

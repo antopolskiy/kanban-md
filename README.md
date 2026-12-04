@@ -401,9 +401,9 @@ kanban-md edit 1,2,3 --priority high  # batch edit
 | `--body` | New body text (replaces entire body) |
 | `--append-body`, `-a` | Append text to task body |
 | `--timestamp`, `-t` | Prefix a timestamp line when appending |
-| `--started` | Set started date (YYYY-MM-DD) |
+| `--started` | Set started timestamp (YYYY-MM-DD or RFC 3339) |
 | `--clear-started` | Clear started timestamp |
-| `--completed` | Set completed date (YYYY-MM-DD) |
+| `--completed` | Set completed timestamp (YYYY-MM-DD or RFC 3339) |
 | `--clear-completed` | Clear completed timestamp |
 | `--parent` | Set parent task ID |
 | `--clear-parent` | Clear parent |
@@ -416,6 +416,9 @@ kanban-md edit 1,2,3 --priority high  # batch edit
 | `--class` | Set class of service |
 | `--set-property KEY=LITERAL` | Set or replace a scalar property; repeat for multiple keys |
 | `--clear-property KEY` | Remove a property, distinct from setting it to null |
+
+For `--started` and `--completed`, a date such as `2026-01-15` means midnight UTC. To record an exact time, use an RFC 3339 timestamp with `Z` or a numeric time zone offset, such as `2026-01-15T15:30:00Z` or `2026-01-15T10:30:00.125-05:00`.
+Numeric offsets use `±HH:MM`, with hours from `00` to `23` and minutes from `00` to `59`.
 
 ### `move`
 
