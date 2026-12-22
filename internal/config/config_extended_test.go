@@ -9,6 +9,8 @@ import (
 
 const nonexistentName = "nonexistent"
 
+const sortUpdated = "updated"
+
 // --- TasksPath tests ---
 
 func TestTasksPath(t *testing.T) {
@@ -400,6 +402,46 @@ func TestTitleLines_Set(t *testing.T) {
 	got := cfg.TitleLines()
 	if got != 3 {
 		t.Errorf("TitleLines() = %d, want 3", got)
+	}
+}
+
+// --- SortField / SortReverse tests ---
+
+func TestSortField_Unset(t *testing.T) {
+	cfg := NewDefault("Test")
+
+	got := cfg.SortField()
+	if got != DefaultSortField {
+		t.Errorf("SortField() = %q, want %q for empty value", got, DefaultSortField)
+	}
+}
+
+func TestSortField_Set(t *testing.T) {
+	cfg := NewDefault("Test")
+	cfg.TUI.SortField = sortUpdated
+
+	got := cfg.SortField()
+	if got != sortUpdated {
+		t.Errorf("SortField() = %q, want %q", got, sortUpdated)
+	}
+}
+
+func TestSortReverse_Unset(t *testing.T) {
+	cfg := NewDefault("Test")
+
+	got := cfg.SortReverse()
+	if got != DefaultSortReverse {
+		t.Errorf("SortReverse() = %v, want %v for nil value", got, DefaultSortReverse)
+	}
+}
+
+func TestSortReverse_Set(t *testing.T) {
+	cfg := NewDefault("Test")
+	cfg.TUI.SortReverse = boolPtr(false)
+
+	got := cfg.SortReverse()
+	if got {
+		t.Errorf("SortReverse() = %v, want false", got)
 	}
 }
 

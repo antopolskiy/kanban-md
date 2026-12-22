@@ -595,6 +595,8 @@ Available keys:
 | `tui.hide_empty_columns` | yes | Hide columns with zero tasks in TUI |
 | `tui.show_levels` | yes | Show hierarchy level labels (`L0`, `L1`, …) beside TUI card IDs; off by default |
 | `tui.narrow_threshold` | yes | Terminal width below which the single-column view is used; 0 is automatic |
+| `tui.sort_field` | yes | Initial TUI sort field (priority, created, updated, title); priority when unset |
+| `tui.sort_reverse` | yes | Sort descending when true; true when unset |
 | `tui.age_thresholds` | no | TUI age color thresholds |
 | `next_id` | no | Next task ID |
 | `version` | no | Config schema version |
@@ -632,6 +634,7 @@ kanban-md tui --hide-empty-columns  # override config and hide empty columns
 kanban-md tui --show-empty-columns  # override config and show empty columns
 kanban-md tui --mouse      # opt in to mouse navigation
 kanban-md tui --narrow     # force the single-column layout at any width
+kanban-md tui --sort updated  # start sorted by updated for this run
 ```
 
 | Flag | Description |
@@ -640,8 +643,15 @@ kanban-md tui --narrow     # force the single-column layout at any width
 | `--show-empty-columns` | Show empty columns for this run, overriding config |
 | `--mouse` | Enable mouse navigation and drag-and-drop |
 | `--narrow` | Force the single-column layout at any terminal width |
+| `--sort` | Initial sort field for this run (priority, created, updated, title), overriding `tui.sort_field`; direction still comes from `tui.sort_reverse` |
 
 Set `tui.hide_empty_columns` in `config.yml` to control the default behavior.
+
+The TUI starts sorted by `priority` in descending order. Set
+`tui.sort_field` in `config.yml` (or with
+`kanban-md config set tui.sort_field updated`) to choose a different initial
+sort field, and `tui.sort_reverse` to choose descending (`true`, the default
+when unset) or ascending. Pressing `s` still cycles the field for that session.
 
 > **Note:** Older releases shipped a standalone `kanban-md-tui` binary. It has been retired — use `kanban-md tui` instead.
 

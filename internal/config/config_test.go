@@ -60,6 +60,9 @@ func TestValidate(t *testing.T) {
 		{"tui.title_lines=0", func(c *Config) { c.TUI.TitleLines = 0 }, true},
 		{"tui.title_lines=4", func(c *Config) { c.TUI.TitleLines = 4 }, true},
 		{"tui.title_lines=-1", func(c *Config) { c.TUI.TitleLines = -1 }, true},
+		{"valid tui.sort_field=updated", func(c *Config) { c.TUI.SortField = sortUpdated }, false},
+		{"valid tui.sort_field=priority", func(c *Config) { c.TUI.SortField = "priority" }, false},
+		{"tui.sort_field=bogus", func(c *Config) { c.TUI.SortField = "bogus" }, true},
 	}
 
 	for _, tt := range tests {

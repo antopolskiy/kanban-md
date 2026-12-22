@@ -8,6 +8,8 @@ import (
 
 const classExpedite = "expedite"
 
+const sortUpdated = "updated"
+
 // --- configAccessors tests ---
 
 func TestConfigAccessors_AllKeysHaveAccessors(t *testing.T) {
@@ -40,6 +42,8 @@ func TestAllConfigKeys_ExpectedCoverage(t *testing.T) {
 		"tui.hide_empty_columns",
 		"tui.show_levels",
 		"tui.narrow_threshold",
+		"tui.sort_field",
+		"tui.sort_reverse",
 		"tui.age_thresholds",
 		"next_id",
 	}
@@ -208,6 +212,56 @@ func TestConfigAccessors_SetTUIHideEmptyColumns_Invalid(t *testing.T) {
 	}
 }
 
+func TestConfigAccessors_SetTUISortField(t *testing.T) {
+	accessors := configAccessors()
+	cfg := config.NewDefault("Test")
+
+	if err := accessors["tui.sort_field"].set(cfg, sortUpdated); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TUI.SortField != sortUpdated {
+		t.Errorf("tui.sort_field = %q, want %q", cfg.TUI.SortField, sortUpdated)
+	}
+	if got := accessors["tui.sort_field"].get(cfg); got != sortUpdated {
+		t.Errorf("get(tui.sort_field) = %v, want updated", got)
+	}
+}
+
+func TestConfigAccessors_SetTUISortField_Invalid(t *testing.T) {
+	accessors := configAccessors()
+	cfg := config.NewDefault("Test")
+
+	err := accessors["tui.sort_field"].set(cfg, "bogus")
+	if err == nil {
+		t.Fatal("expected error for unknown sort_field")
+	}
+}
+
+func TestConfigAccessors_SetTUISortReverse(t *testing.T) {
+	accessors := configAccessors()
+	cfg := config.NewDefault("Test")
+
+	if err := accessors["tui.sort_reverse"].set(cfg, "false"); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TUI.SortReverse == nil || *cfg.TUI.SortReverse {
+		t.Error("tui.sort_reverse should be set to false")
+	}
+	if got := accessors["tui.sort_reverse"].get(cfg); got != false {
+		t.Errorf("get(tui.sort_reverse) = %v, want false", got)
+	}
+}
+
+func TestConfigAccessors_SetTUISortReverse_Invalid(t *testing.T) {
+	accessors := configAccessors()
+	cfg := config.NewDefault("Test")
+
+	err := accessors["tui.sort_reverse"].set(cfg, "nope")
+	if err == nil {
+		t.Fatal("expected error for non-boolean sort_reverse")
+	}
+}
+
 func TestConfigAccessors_SetTUIShowLevels(t *testing.T) {
 	accessors := configAccessors()
 	cfg := config.NewDefault("Test")
@@ -276,7 +330,7 @@ func TestConfigAccessors_WritableKeys(t *testing.T) {
 	writableKeys := []string{
 		"board.name", "board.description", "defaults.status", "defaults.priority",
 		"defaults.class", "claim_timeout", "tui.title_lines", "tui.hide_empty_columns",
-		"tui.narrow_threshold",
+		"tui.narrow_threshold", "tui.sort_field", "tui.sort_reverse",
 	}
 
 	for _, key := range writableKeys {
