@@ -195,6 +195,19 @@ func (b *Board) SetHideEmptyColumns(v bool) {
 	b.reloadKeepingSelection()
 }
 
+// SetSortField overrides the starting sort field for this run. Unknown
+// fields are ignored. The board config is not modified, so a later config
+// save (for example when creating a task) cannot persist the override.
+func (b *Board) SetSortField(field string) {
+	for _, f := range sortFields {
+		if f == field {
+			b.sortField = field
+			b.reloadKeepingSelection()
+			return
+		}
+	}
+}
+
 // SetNarrowThreshold sets the terminal width below which the board renders in
 // narrow (single-column) mode. Values <= 0 fall back to the default.
 func (b *Board) SetNarrowThreshold(v int) {

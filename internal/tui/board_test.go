@@ -2684,6 +2684,34 @@ func TestBoard_StartsWithConfiguredSortReverseFalse(t *testing.T) {
 	}
 }
 
+func TestBoard_SetSortFieldChangesSortAndOrder(t *testing.T) {
+	b, cfg := setupTestBoard(t)
+
+	b.SetSortField("title")
+
+	if cfg.TUI.SortField != "" {
+		t.Errorf("SetSortField modified the config: tui.sort_field = %q, want unset", cfg.TUI.SortField)
+	}
+	v := b.View()
+	if !containsStr(v, "sort[title↓]") {
+		t.Fatalf("expected sort title descending after SetSortField, got:\n%s", v)
+	}
+	// backlog holds Task A and Task B; descending title puts Task B first.
+	if posA, posB := indexOfStr(v, "Task A"), indexOfStr(v, "Task B"); posA < 0 || posB < 0 || posB > posA {
+		t.Errorf("expected Task B before Task A under descending title sort")
+	}
+}
+
+func TestBoard_SetSortFieldIgnoresUnknownField(t *testing.T) {
+	b, _ := setupTestBoard(t)
+
+	b.SetSortField("bogus")
+
+	if !containsStr(b.View(), "sort[priority↓]") {
+		t.Fatalf("expected sort to stay priority descending, got:\n%s", b.View())
+	}
+}
+
 func TestBoard_SortByTitleOrdersTasks(t *testing.T) {
 	b, _ := setupTestBoard(t)
 

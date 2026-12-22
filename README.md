@@ -647,7 +647,7 @@ kanban-md tui --sort updated  # start sorted by updated for this run
 
 Set `tui.hide_empty_columns` in `config.yml` to control the default behavior.
 
-The TUI starts sorted by `priority`, newest direction first. Set
+The TUI starts sorted by `priority` in descending order. Set
 `tui.sort_field` in `config.yml` (or with
 `kanban-md config set tui.sort_field updated`) to choose a different initial
 sort field, and `tui.sort_reverse` to choose descending (`true`, the default

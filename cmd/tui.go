@@ -90,8 +90,8 @@ func runTUI(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 
-	cfg.TUI.SortField = sortField // --sort overrides config for this run only; not saved
 	model := tui.NewBoard(cfg)
+	model.SetSortField(sortField)
 	model.SetHideEmptyColumns(hideEmptyColumns)
 	model.SetMouseEnabled(mouseEnabled)
 	model.SetNarrowThreshold(cfg.TUI.NarrowThreshold)
