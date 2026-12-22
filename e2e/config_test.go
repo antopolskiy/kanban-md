@@ -21,7 +21,7 @@ func TestConfigShowAll(t *testing.T) {
 		"statuses", "priorities", "defaults.status", "defaults.priority", "defaults.class",
 		"wip_limits", "claim_timeout", "classes",
 		"tui.title_lines", "tui.hide_empty_columns", "tui.show_levels", "tui.narrow_threshold",
-		"tui.age_thresholds", "next_id",
+		"tui.sort_field", "tui.sort_reverse", "tui.age_thresholds", "next_id",
 	}
 	for _, key := range expectedKeys {
 		if _, ok := cfg[key]; !ok {

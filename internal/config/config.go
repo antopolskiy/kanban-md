@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -72,6 +73,11 @@ type TUIConfig struct {
 	// NarrowThreshold is the terminal width below which the TUI renders a
 	// single column at a time; 0 = automatic, 1 effectively disables it.
 	NarrowThreshold int `yaml:"narrow_threshold,omitempty"`
+	// SortField is the initial TUI sort field; empty means DefaultSortField.
+	SortField string `yaml:"sort_field,omitempty"`
+	// SortReverse selects descending initial sort order; nil means
+	// DefaultSortReverse (true).
+	SortReverse *bool `yaml:"sort_reverse,omitempty"`
 }
 
 // StatusConfig defines a status column and its enforcement rules.
@@ -281,6 +287,10 @@ func (c *Config) validateTUI() error {
 	if c.TUI.NarrowThreshold < 0 {
 		return fmt.Errorf("%w: tui.narrow_threshold must be >= 0", ErrInvalid)
 	}
+	if c.TUI.SortField != "" && !IsValidTUISortField(c.TUI.SortField) {
+		return fmt.Errorf("%w: tui.sort_field %q must be one of %s",
+			ErrInvalid, c.TUI.SortField, strings.Join(TUISortFields, ", "))
+	}
 	for i, at := range c.TUI.AgeThresholds {
 		if _, err := time.ParseDuration(at.After); err != nil {
 			return fmt.Errorf("%w: tui.age_thresholds[%d].after %q: %w", ErrInvalid, i, at.After, err)
@@ -347,6 +357,29 @@ func (c *Config) TitleLines() int {
 		return DefaultTitleLines
 	}
 	return c.TUI.TitleLines
+}
+
+// SortField returns the configured initial TUI sort field.
+// Returns DefaultSortField if the value is unset (empty).
+func (c *Config) SortField() string {
+	if c.TUI.SortField == "" {
+		return DefaultSortField
+	}
+	return c.TUI.SortField
+}
+
+// SortReverse returns whether the initial TUI sort is descending.
+// Returns DefaultSortReverse if the value is unset (nil).
+func (c *Config) SortReverse() bool {
+	if c.TUI.SortReverse == nil {
+		return DefaultSortReverse
+	}
+	return *c.TUI.SortReverse
+}
+
+// IsValidTUISortField reports whether field is one of TUISortFields.
+func IsValidTUISortField(field string) bool {
+	return contains(TUISortFields, field)
 }
 
 // ClassByName returns the ClassConfig for the given name, or nil if not found.

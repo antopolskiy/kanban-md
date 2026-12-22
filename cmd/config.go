@@ -200,8 +200,37 @@ func addExtendedConfigAccessors(accessors map[string]configAccessor) {
 		},
 		writable: true,
 	}
+	addTUISortConfigAccessors(accessors)
 	accessors["tui.age_thresholds"] = configAccessor{
 		get: func(c *config.Config) any { return c.TUI.AgeThresholds },
+	}
+}
+
+func addTUISortConfigAccessors(accessors map[string]configAccessor) {
+	accessors["tui.sort_field"] = configAccessor{
+		get: func(c *config.Config) any { return c.SortField() },
+		set: func(c *config.Config, v string) error {
+			if !config.IsValidTUISortField(v) {
+				return clierr.Newf(clierr.InvalidInput,
+					"invalid tui.sort_field %q: must be one of %s", v, strings.Join(config.TUISortFields, ", "))
+			}
+			c.TUI.SortField = v
+			return nil
+		},
+		writable: true,
+	}
+	accessors["tui.sort_reverse"] = configAccessor{
+		get: func(c *config.Config) any { return c.SortReverse() },
+		set: func(c *config.Config, v string) error {
+			b, err := strconv.ParseBool(v)
+			if err != nil {
+				return clierr.Newf(clierr.InvalidInput,
+					"invalid tui.sort_reverse %q: must be true or false", v)
+			}
+			c.TUI.SortReverse = &b
+			return nil
+		},
+		writable: true,
 	}
 }
 
@@ -224,6 +253,8 @@ func allConfigKeys() []string {
 		"tui.hide_empty_columns",
 		"tui.show_levels",
 		"tui.narrow_threshold",
+		"tui.sort_field",
+		"tui.sort_reverse",
 		"tui.age_thresholds",
 		"next_id",
 	}
