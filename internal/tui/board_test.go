@@ -925,6 +925,34 @@ func setupTestBoardWithTitleLines(t *testing.T, titleLines int) (*tui.Board, *co
 	return b, cfg
 }
 
+// setupTestBoardWithSort creates an empty board whose config sets the
+// initial sort field and direction.
+func setupTestBoardWithSort(t *testing.T, sortField string, sortReverse *bool) *tui.Board {
+	t.Helper()
+
+	dir := t.TempDir()
+	kanbanDir := filepath.Join(dir, "kanban")
+	tasksDir := filepath.Join(kanbanDir, "tasks")
+
+	if err := os.MkdirAll(tasksDir, 0o750); err != nil {
+		t.Fatalf("creating dirs: %v", err)
+	}
+
+	cfg := config.NewDefault("Sort Test")
+	cfg.TUI.SortField = sortField
+	cfg.TUI.SortReverse = sortReverse
+	cfg.SetDir(kanbanDir)
+	if err := cfg.Save(); err != nil {
+		t.Fatalf("saving config: %v", err)
+	}
+
+	b := tui.NewBoard(cfg)
+	b.SetNow(testNow)
+	b.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+
+	return b
+}
+
 func TestBoard_TitleLines1_DefaultBehavior(t *testing.T) {
 	b, _ := setupTestBoard(t)
 	v := b.View()
@@ -2636,6 +2664,51 @@ func TestBoard_SortReverseTogglesArrow(t *testing.T) {
 	b = sendKey(b, "S")
 	if !containsStr(b.View(), "sort[priority↓]") {
 		t.Errorf("expected descending arrow after second S, got:\n%s", b.View())
+	}
+}
+
+func TestBoard_StartsSortedByConfiguredUpdatedDescending(t *testing.T) {
+	b := setupTestBoardWithSort(t, "updated", nil)
+
+	if !containsStr(b.View(), "sort[updated↓]") {
+		t.Fatalf("expected start sort updated descending, got:\n%s", b.View())
+	}
+}
+
+func TestBoard_StartsWithConfiguredSortReverseFalse(t *testing.T) {
+	reverse := false
+	b := setupTestBoardWithSort(t, "updated", &reverse)
+
+	if !containsStr(b.View(), "sort[updated↑]") {
+		t.Fatalf("expected start sort updated ascending, got:\n%s", b.View())
+	}
+}
+
+func TestBoard_SetSortFieldChangesSortAndOrder(t *testing.T) {
+	b, cfg := setupTestBoard(t)
+
+	b.SetSortField("title")
+
+	if cfg.TUI.SortField != "" {
+		t.Errorf("SetSortField modified the config: tui.sort_field = %q, want unset", cfg.TUI.SortField)
+	}
+	v := b.View()
+	if !containsStr(v, "sort[title↓]") {
+		t.Fatalf("expected sort title descending after SetSortField, got:\n%s", v)
+	}
+	// backlog holds Task A and Task B; descending title puts Task B first.
+	if posA, posB := indexOfStr(v, "Task A"), indexOfStr(v, "Task B"); posA < 0 || posB < 0 || posB > posA {
+		t.Errorf("expected Task B before Task A under descending title sort")
+	}
+}
+
+func TestBoard_SetSortFieldIgnoresUnknownField(t *testing.T) {
+	b, _ := setupTestBoard(t)
+
+	b.SetSortField("bogus")
+
+	if !containsStr(b.View(), "sort[priority↓]") {
+		t.Fatalf("expected sort to stay priority descending, got:\n%s", b.View())
 	}
 }
 

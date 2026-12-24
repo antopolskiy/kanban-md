@@ -206,6 +206,8 @@ func TestConfigAccessors_GetReadOnlyValues(t *testing.T) {
 		{"tui.hide_empty_columns", true},
 		{"tui.show_levels", true},
 		{"tui.narrow_threshold", true},
+		{"tui.sort_field", true},
+		{"tui.sort_reverse", true},
 		{"tui.age_thresholds", true},
 		{"claim_timeout", true},
 	}

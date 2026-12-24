@@ -39,6 +39,7 @@ func addTUIFlags(cmd *cobra.Command) {
 	cmd.Flags().Bool("show-empty-columns", false, "show empty columns in TUI (overrides config)")
 	cmd.Flags().Bool("mouse", false, "enable mouse navigation in TUI")
 	cmd.Flags().Bool("narrow", false, "force single-column (narrow) layout at any width")
+	cmd.Flags().String("sort", "", "initial sort field for this run (priority, created, updated, title; overrides config)")
 }
 
 func init() {
@@ -74,6 +75,11 @@ func runTUI(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return err
 	}
+	sortField, err := resolveSortField(cmd, cfg)
+	if err != nil {
+		return err
+	}
+
 	mouseEnabled, err := cmd.Flags().GetBool("mouse")
 	if err != nil {
 		return err
@@ -85,6 +91,7 @@ func runTUI(cmd *cobra.Command, _ []string) error {
 	}
 
 	model := tui.NewBoard(cfg)
+	model.SetSortField(sortField)
 	model.SetHideEmptyColumns(hideEmptyColumns)
 	model.SetMouseEnabled(mouseEnabled)
 	model.SetNarrowThreshold(cfg.TUI.NarrowThreshold)
@@ -128,6 +135,21 @@ func resolveHideEmptyColumns(cmd *cobra.Command, cfg *config.Config) (bool, erro
 		return false, nil
 	}
 	return hideEmptyColumns, nil
+}
+
+func resolveSortField(cmd *cobra.Command, cfg *config.Config) (string, error) {
+	if cmd != nil && cmd.Flags().Changed("sort") {
+		field, err := cmd.Flags().GetString("sort")
+		if err != nil {
+			return "", err
+		}
+		if !config.IsValidTUISortField(field) {
+			return "", clierr.Newf(clierr.InvalidInput,
+				"invalid --sort %q: must be one of %s", field, strings.Join(config.TUISortFields, ", "))
+		}
+		return field, nil
+	}
+	return cfg.SortField(), nil
 }
 
 func isBoardNotFound(err error) bool {

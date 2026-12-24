@@ -40,7 +40,7 @@ const (
 )
 
 // sortFields is the ordered set of fields the board sort key cycles through.
-var sortFields = []string{"priority", "created", "updated", "title"}
+var sortFields = config.TUISortFields
 
 // Key and layout constants.
 const (
@@ -163,8 +163,8 @@ func NewBoard(cfg *config.Config) *Board {
 		now:              time.Now,
 		mouseNow:         time.Now,
 		hideEmptyColumns: cfg.TUI.HideEmptyColumns,
-		sortField:        "priority",
-		sortReverse:      true,
+		sortField:        cfg.SortField(),
+		sortReverse:      cfg.SortReverse(),
 	}
 	b.loadTasks()
 	return b
@@ -193,6 +193,19 @@ func (b *Board) SetHideEmptyColumns(v bool) {
 	b.hideEmptyColumns = v
 	b.invalidatePointerState()
 	b.reloadKeepingSelection()
+}
+
+// SetSortField overrides the starting sort field for this run. Unknown
+// fields are ignored. The board config is not modified, so a later config
+// save (for example when creating a task) cannot persist the override.
+func (b *Board) SetSortField(field string) {
+	for _, f := range sortFields {
+		if f == field {
+			b.sortField = field
+			b.reloadKeepingSelection()
+			return
+		}
+	}
 }
 
 // SetNarrowThreshold sets the terminal width below which the board renders in

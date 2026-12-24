@@ -18,6 +18,10 @@ const (
 	DefaultTitleLines = 2
 	// DefaultHideEmptyColumns controls whether TUI hides empty status columns.
 	DefaultHideEmptyColumns = false
+	// DefaultSortField is the default initial sort field in the TUI.
+	DefaultSortField = "priority"
+	// DefaultSortReverse controls whether the initial TUI sort is descending.
+	DefaultSortReverse = true
 
 	// ConfigFileName is the name of the config file within the kanban directory.
 	ConfigFileName = "config.yml"
@@ -57,6 +61,10 @@ var (
 		{After: "72h", Color: "208"},  // orange
 		{After: "168h", Color: "196"}, // red (1 week)
 	}
+
+	// TUISortFields is the ordered set of sort fields the TUI cycles through
+	// with the sort key and accepts for tui.sort_field and the --sort flag.
+	TUISortFields = []string{"priority", "created", "updated", "title"}
 
 	// DefaultClasses defines the default classes of service.
 	DefaultClasses = []ClassConfig{

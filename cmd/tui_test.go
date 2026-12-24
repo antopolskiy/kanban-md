@@ -360,6 +360,7 @@ func newTUIFlagTestCmd(t *testing.T, args ...string) *cobra.Command {
 	cmd.Flags().Bool("hide-empty-columns", false, "")
 	cmd.Flags().Bool("show-empty-columns", false, "")
 	cmd.Flags().Bool("mouse", false, "")
+	cmd.Flags().String("sort", "", "")
 	if err := cmd.ParseFlags(args); err != nil {
 		t.Fatalf("parse flags: %v", err)
 	}
@@ -427,6 +428,71 @@ func TestResolveHideEmptyColumns_ShowFlagOverridesConfig(t *testing.T) {
 	}
 	if hide {
 		t.Fatal("--show-empty-columns should force showing empty columns")
+	}
+}
+
+func TestTUICommandSortFlagCanBeSet(t *testing.T) {
+	cmd := newTUICommand()
+	if err := cmd.ParseFlags([]string{"--sort", sortUpdated}); err != nil {
+		t.Fatal(err)
+	}
+	field, err := cmd.Flags().GetString("sort")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if field != sortUpdated {
+		t.Fatalf("--sort = %q, want updated", field)
+	}
+}
+
+func TestResolveSortField_UnsetDefaultsToPriority(t *testing.T) {
+	cfg := config.NewDefault("Test")
+
+	field, err := resolveSortField(newTUIFlagTestCmd(t), cfg)
+	if err != nil {
+		t.Fatalf("resolveSortField() error: %v", err)
+	}
+	if field != config.DefaultSortField {
+		t.Errorf("resolveSortField() = %q, want %q", field, config.DefaultSortField)
+	}
+}
+
+func TestResolveSortField_DefaultFromConfig(t *testing.T) {
+	cfg := config.NewDefault("Test")
+	cfg.TUI.SortField = sortUpdated
+
+	field, err := resolveSortField(newTUIFlagTestCmd(t), cfg)
+	if err != nil {
+		t.Fatalf("resolveSortField() error: %v", err)
+	}
+	if field != sortUpdated {
+		t.Errorf("resolveSortField() = %q, want updated from config", field)
+	}
+}
+
+func TestResolveSortField_FlagOverridesConfig(t *testing.T) {
+	cfg := config.NewDefault("Test")
+	cfg.TUI.SortField = sortUpdated
+
+	field, err := resolveSortField(newTUIFlagTestCmd(t, "--sort", "title"), cfg)
+	if err != nil {
+		t.Fatalf("resolveSortField() error: %v", err)
+	}
+	if field != "title" {
+		t.Errorf("resolveSortField() = %q, want title from --sort flag", field)
+	}
+}
+
+func TestResolveSortField_InvalidFlag(t *testing.T) {
+	cfg := config.NewDefault("Test")
+
+	_, err := resolveSortField(newTUIFlagTestCmd(t, "--sort", "bogus"), cfg)
+	if err == nil {
+		t.Fatal("expected error for unknown --sort field")
+	}
+	var cliErr *clierr.Error
+	if !errors.As(err, &cliErr) || cliErr.Code != clierr.InvalidInput {
+		t.Fatalf("expected INVALID_INPUT cli error, got: %v", err)
 	}
 }
 
