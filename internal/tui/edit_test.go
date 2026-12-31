@@ -1,6 +1,7 @@
 package tui_test
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/antopolskiy/kanban-md/internal/task"
+	"github.com/antopolskiy/kanban-md/internal/tui"
 )
 
 func TestEdit_DialogOpensAndCloses(t *testing.T) {
@@ -145,5 +147,98 @@ func TestEdit_FullWizardSavesUpdatedFields(t *testing.T) {
 	}
 	if len(tk.Tags) != 2 || tk.Tags[0] != "ui" || tk.Tags[1] != "editing" {
 		t.Errorf("tags = %v, want [ui editing]", tk.Tags)
+	}
+}
+
+func TestEdit_FromDetailSavesAndReturnsToDetail(t *testing.T) {
+	b, cfg := setupTestBoard(t)
+
+	b = sendSpecialKey(b, tea.KeyEnter)
+	if !containsStr(b.View(), "e:edit") {
+		t.Fatalf("expected edit hint in details, got:\n%s", b.View())
+	}
+	b = sendKey(b, "e")
+	if !containsStr(b.View(), "Edit task #1") {
+		t.Fatalf("expected edit dialog, got:\n%s", b.View())
+	}
+	b = sendKey(b, "!")
+	b = sendSpecialKey(b, tea.KeyEnter)
+	if v := b.View(); !containsStr(v, "Task #1: Task A!") {
+		t.Fatalf("expected updated details after save, got:\n%s", v)
+	}
+
+	path, err := task.FindByID(cfg.TasksPath(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, err := task.Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tk.Title != "Task A!" {
+		t.Errorf("title = %q, want %q", tk.Title, "Task A!")
+	}
+
+	b = sendSpecialKey(b, tea.KeyEscape)
+	if containsStr(b.View(), "Task #1:") {
+		t.Error("expected board after leaving details")
+	}
+}
+
+func TestEdit_FromDetailCancelReturnsToDetail(t *testing.T) {
+	b, _ := setupTestBoard(t)
+
+	b = sendSpecialKey(b, tea.KeyEnter)
+	b = sendKey(b, "e")
+	b = sendKey(b, "!")
+	b = sendSpecialKey(b, tea.KeyEscape)
+	if v := b.View(); !containsStr(v, "Task #1: Task A") || containsStr(v, "Task A!") {
+		t.Fatalf("expected unchanged details after cancel, got:\n%s", v)
+	}
+}
+
+func TestEdit_FromDetailEditsOpenedRelation(t *testing.T) {
+	b := setupParentChildrenBoard(t)
+
+	b = sendSpecialKey(b, tea.KeyEnter)
+	parent := strings.SplitN(b.View(), "\n", 2)[0]
+	b = sendSpecialKey(b, tea.KeyTab)
+	b = sendSpecialKey(b, tea.KeyEnter)
+	related := strings.SplitN(b.View(), "\n", 2)[0]
+	if related == parent {
+		t.Fatalf("expected a related task to open, still at %q", parent)
+	}
+
+	b = sendKey(b, "e")
+	id := strings.SplitN(strings.TrimPrefix(related, "Task #"), ":", 2)[0]
+	if v := b.View(); !containsStr(v, "Edit task #"+id+" ") {
+		t.Fatalf("expected edit dialog for #%s, got:\n%s", id, v)
+	}
+	b = sendSpecialKey(b, tea.KeyEnter)
+	if got := strings.SplitN(b.View(), "\n", 2)[0]; got != related {
+		t.Fatalf("after save, details = %q, want %q", got, related)
+	}
+	b = sendSpecialKey(b, tea.KeyEscape)
+	if got := strings.SplitN(b.View(), "\n", 2)[0]; got != parent {
+		t.Fatalf("after back, details = %q, want %q", got, parent)
+	}
+}
+
+func TestEdit_FromDetailTaskDeletedMeanwhile(t *testing.T) {
+	b, cfg := setupTestBoard(t)
+
+	b = sendSpecialKey(b, tea.KeyEnter)
+	b = sendKey(b, "e")
+	path, err := task.FindByID(cfg.TasksPath(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := b.Update(tui.ReloadMsg{})
+	b = sendSpecialKey(m.(*tui.Board), tea.KeyEscape)
+	if v := b.View(); containsStr(v, "Task A") || !containsStr(v, "Task B") {
+		t.Fatalf("expected board without the deleted task, got:\n%s", v)
 	}
 }

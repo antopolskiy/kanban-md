@@ -9,7 +9,7 @@
 │  ↑/k           Move cursor up                                               │
 │  enter         Board: show detail; details: open focused relation           │
 │  c             Create new task in column                                    │
-│  e             Edit selected task (same flow as create)                     │
+│  e             Edit selected or open task (same flow as create)             │
 │  E             Open selected task in $VISUAL, $EDITOR, or vi                │
 │  ctrl+v        In title/body: paste clipboard image or text (macOS images)  │
 │  ctrl+o        In title/body: import a local image file                     │
