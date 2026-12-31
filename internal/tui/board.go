@@ -585,7 +585,11 @@ func (b *Board) handleCreateStart() {
 }
 
 func (b *Board) handleEditStart() {
-	t := b.selectedTask()
+	b.startEdit(b.selectedTask())
+}
+
+// startEdit opens the edit wizard for t, from either the board or its details.
+func (b *Board) startEdit(t *task.Task) {
 	if t == nil {
 		return
 	}
@@ -634,6 +638,18 @@ func (b *Board) resetCreateState() {
 	b.createTagsInput.Blur()
 }
 
+// closeCreateWizard discards the wizard state and returns to the view it was
+// opened from: the task details when editing from there, otherwise the board.
+func (b *Board) closeCreateWizard() {
+	b.resetCreateState()
+	b.view = viewBoard
+	if b.detailTask != nil {
+		b.view = viewDetail
+		// The task may have changed or disappeared while the wizard was open.
+		b.refreshDetailTask()
+	}
+}
+
 func (b *Board) handleCreateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if b.imagePrompt {
 		return b.handleImagePromptKey(msg)
@@ -643,8 +659,7 @@ func (b *Board) handleCreateKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 	// Esc always cancels the entire wizard.
 	if msg.Type == tea.KeyEscape {
-		b.resetCreateState()
-		b.view = viewBoard
+		b.closeCreateWizard()
 		return b, nil
 	}
 
@@ -785,8 +800,7 @@ func (b *Board) applyCreateInputLayout() {
 func (b *Board) executeCreate() (tea.Model, tea.Cmd) {
 	title := strings.TrimSpace(b.createTitleInput.Value())
 	if title == "" {
-		b.resetCreateState()
-		b.view = viewBoard
+		b.closeCreateWizard()
 		return b, nil
 	}
 
@@ -844,8 +858,7 @@ func (b *Board) executeCreate() (tea.Model, tea.Cmd) {
 func (b *Board) executeEdit() (tea.Model, tea.Cmd) {
 	title := strings.TrimSpace(b.createTitleInput.Value())
 	if title == "" {
-		b.resetCreateState()
-		b.view = viewBoard
+		b.closeCreateWizard()
 		return b, nil
 	}
 
@@ -867,10 +880,9 @@ func (b *Board) executeEdit() (tea.Model, tea.Cmd) {
 		return b, nil
 	}
 
-	b.resetCreateState()
-	b.view = viewBoard
 	b.loadTasks()
 	b.selectTaskByID(editID)
+	b.closeCreateWizard()
 	return b, nil
 }
 
@@ -930,6 +942,8 @@ func (b *Board) handleDetailKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		b.focusRelation(true)
 	case keyEnter:
 		b.openRelation(b.detailFocusID)
+	case "e":
+		b.startEdit(b.detailTask)
 	case "j", keyDown:
 		b.detailScrollOff++
 	case "k", keyUp:
@@ -2274,6 +2288,7 @@ func (b *Board) viewDetail() string {
 	if len(doc.relations) > 0 {
 		hint += "  tab:relations  enter:open"
 	}
+	hint += "  e:edit"
 	if len(lines) > viewHeight {
 		hint += "  j/k:scroll  g/G:top/bottom"
 	}
@@ -2604,7 +2619,7 @@ func (b *Board) viewHelp() string {
 		{"↑/k", "Move cursor up"},
 		{"enter", "Board: show detail; details: open focused relation"},
 		{"c", "Create new task in column"},
-		{"e", "Edit selected task (same flow as create)"},
+		{"e", "Edit selected or open task (same flow as create)"},
 		{"E", "Open selected task in $VISUAL, $EDITOR, or vi"},
 		{keyCtrlV, "In title/body: paste clipboard image or text (macOS images)"},
 		{keyCtrlO, "In title/body: import a local image file"},

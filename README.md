@@ -652,6 +652,9 @@ roll-up as `show`. Archived ancestors remain visible as context but cannot be
 opened; archived children remain hidden. Search and level filters control cards,
 not which active relations you can open in details.
 
+Press `e` in details to edit the open task with the same dialog as on the board.
+Saving or cancelling returns to the task details.
+
 ### Explore task relations
 
 In details, `Tab` and `Shift+Tab` move the relation focus in reading order;
