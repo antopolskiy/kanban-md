@@ -97,3 +97,34 @@ func TestToday(t *testing.T) {
 		t.Errorf("Today() = %q, want %q", d.String(), expected)
 	}
 }
+
+func TestParseTimestamp(t *testing.T) {
+	tests := []struct {
+		in      string
+		want    time.Time
+		wantErr bool
+	}{
+		{"2025-03-15", time.Date(2025, 3, 15, 0, 0, 0, 0, time.UTC), false},
+		{"2025-03-15T14:30:00Z", time.Date(2025, 3, 15, 14, 30, 0, 0, time.UTC), false},
+		{"2025-03-15T14:30:00+07:00", time.Date(2025, 3, 15, 14, 30, 0, 0, time.FixedZone("", 7*3600)), false},
+		{"2025-03-15T14:30:00+25:00", time.Time{}, true}, // bogus offset time.Parse would normalize; must be rejected
+		{"2025-03-15T14:30:00+07:99", time.Time{}, true},
+		{"not-a-date", time.Time{}, true},
+	}
+	for _, tt := range tests {
+		got, err := ParseTimestamp(tt.in)
+		if tt.wantErr {
+			if err == nil {
+				t.Errorf("ParseTimestamp(%q) = %v, want error", tt.in, got)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("ParseTimestamp(%q) unexpected error: %v", tt.in, err)
+			continue
+		}
+		if !got.Equal(tt.want) {
+			t.Errorf("ParseTimestamp(%q) = %v, want %v", tt.in, got, tt.want)
+		}
+	}
+}

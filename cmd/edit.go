@@ -300,21 +300,11 @@ func applyTimestampFlags(cmd *cobra.Command, t *task.Task) (bool, error) {
 }
 
 func parseLifecycleTimestamp(field, input string) (time.Time, error) {
-	if ts, err := time.Parse(time.RFC3339, input); err == nil {
-		if input[len(input)-1] == 'Z' {
-			return ts, nil
-		}
-		// Go accepts offset hours of 24 and minutes of 60. Check the
-		// original digits because parsing can normalize the offset.
-		offset := input[len(input)-5:]
-		if offset[:2] <= "23" && offset[3:] <= "59" {
-			return ts, nil
-		}
+	ts, err := date.ParseTimestamp(input)
+	if err != nil {
+		return time.Time{}, task.ValidateDate(field, input, fmt.Errorf("expected YYYY-MM-DD or RFC 3339 timestamp, got %q", input))
 	}
-	if d, err := date.Parse(input); err == nil {
-		return d.Time, nil
-	}
-	return time.Time{}, task.ValidateDate(field, input, fmt.Errorf("expected YYYY-MM-DD or RFC 3339 timestamp, got %q", input))
+	return ts, nil
 }
 
 func applyTagDueFlags(cmd *cobra.Command, t *task.Task) (bool, error) {

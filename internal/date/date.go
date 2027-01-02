@@ -36,6 +36,27 @@ func Parse(s string) (Date, error) {
 	return Date{t}, nil
 }
 
+// ParseTimestamp parses an RFC 3339 timestamp, or a YYYY-MM-DD date at
+// midnight UTC. Offsets with out-of-range hours or minutes are rejected even
+// though time.Parse would normalize them.
+func ParseTimestamp(s string) (time.Time, error) {
+	if ts, err := time.Parse(time.RFC3339, s); err == nil {
+		if s[len(s)-1] == 'Z' {
+			return ts, nil
+		}
+		// Go accepts offset hours of 24 and minutes of 60. Check the
+		// original digits because parsing can normalize the offset.
+		offset := s[len(s)-5:]
+		if offset[:2] <= "23" && offset[3:] <= "59" {
+			return ts, nil
+		}
+	}
+	if d, err := Parse(s); err == nil {
+		return d.Time, nil
+	}
+	return time.Time{}, fmt.Errorf("invalid timestamp %q: expected YYYY-MM-DD or RFC 3339", s)
+}
+
 // String returns the date as YYYY-MM-DD.
 func (d Date) String() string {
 	return d.Format(format)
